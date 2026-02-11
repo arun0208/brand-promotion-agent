@@ -1,0 +1,29 @@
+{
+  "name": "personal-brand-agent-orchestrator",
+  "version": "0.1.0",
+  "description": "Multi-agent system for automated Instagram content generation — built on OpenClaw architecture",
+  "type": "module",
+  "main": "dist/apps/cli/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node --env-file=.env dist/apps/cli/main.js",
+    "dev": "node --env-file=.env --import=tsx/esm apps/cli/main.ts"
+  },
+  "dependencies": {
+    "@fal-ai/client": "^1.9.0",
+    "@google/genai": "^1.40.0",
+    "better-sqlite3": "^11.7.0",
+    "groq-sdk": "^0.37.0",
+    "js-yaml": "^4.1.0",
+    "openai": "^6.21.0",
+    "uuid": "^11.0.5"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.10.0",
+    "@types/uuid": "^10.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

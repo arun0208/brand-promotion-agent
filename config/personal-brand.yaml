@@ -1,0 +1,35 @@
+# Personal Brand Profile — seed for long-term memory
+# Update this file with your actual details before first run.
+
+identity:
+  faceDescription: "Young South Asian male, clean-shaven, sharp jawline, warm brown eyes, confident smile"
+  bodyType: "athletic, medium build"
+  skinTone: "warm brown"
+  hair: "dark black, short, styled with slight volume on top"
+
+style:
+  preferredAngles:
+    - "front-facing with slight left turn"
+    - "three-quarter profile"
+    - "looking at product"
+  clothingStyle: "casual modern — fitted t-shirts, clean sneakers, minimal accessories"
+  colorPalette:
+    - "deep navy"
+    - "crisp white"
+    - "earth tones"
+    - "muted pastels"
+  aesthetic: "clean, aspirational, Instagram-native, natural lighting preferred"
+
+constraints:
+  neverShow:
+    - "explicit content"
+    - "political symbols"
+    - "competitor products"
+    - "messy or cluttered backgrounds"
+  alwaysInclude:
+    - "natural-looking skin texture"
+    - "product clearly visible"
+    - "lifestyle context"
+
+history:
+  successfulPosts: []

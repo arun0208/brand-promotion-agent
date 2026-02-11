@@ -1,0 +1,30 @@
+# LLM Model Configuration
+# Models are tried in order (fallback chain)
+
+models:
+  - provider: groq
+    model: llama-3.3-70b-versatile
+    maxTokens: 4096
+    temperature: 0.7
+    description: "Primary model — fast, capable"
+
+  - provider: groq
+    model: llama-3.1-8b-instant
+    maxTokens: 4096
+    temperature: 0.7
+    description: "Fallback — ultra-fast, smaller"
+
+  - provider: openai
+    model: gpt-4o
+    maxTokens: 4096
+    temperature: 0.7
+    description: "Fallback — most capable"
+
+  - provider: openai
+    model: gpt-4o-mini
+    maxTokens: 4096
+    temperature: 0.7
+    description: "Last resort — cheapest"
+
+defaultModel: llama-3.3-70b-versatile
+maxRetries: 1

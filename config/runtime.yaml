@@ -1,0 +1,35 @@
+# Runtime Configuration
+
+agent:
+  maxSteps: 20
+  defaultPersona: orchestrator
+
+memory:
+  shortTerm:
+    maxEntries: 200
+  longTerm:
+    maxFactLength: 2000
+
+safety:
+  maxMessageLength: 50000
+  maxMessagesPerMinute: 30
+
+approval:
+  # Set to true to auto-approve all image generations (skip user confirmation)
+  autoApprove: false
+
+imageGeneration:
+  # Set to false to use real Nano Banana API
+  mockMode: true
+  defaultWidth: 1080
+  defaultHeight: 1080
+  outputDir: storage/output
+
+storage:
+  sqlite: storage/db/orchestrator.sqlite
+  files: storage/exports
+  logs: storage/logs
+
+logging:
+  level: info
+  file: storage/logs/orchestrator.log

@@ -1,0 +1,50 @@
+# Tool Configuration
+
+tools:
+  nano_banana_generate:
+    enabled: true
+    requiresApproval: true
+    description: "Nano Banana — multi-provider image generation"
+    config:
+      # Provider priority: OPENAI_API_KEY → FAL_KEY → GOOGLE_CLOUD_PROJECT → TOGETHER_API_KEY → mock
+      #
+      # OpenAI (RECOMMENDED) — GPT Image 1.5, best quality + reference photos
+      #   OPENAI_API_KEY=your-key-here
+      #   Get your key at: https://platform.openai.com/api-keys
+      #   Model: gpt-image-1.5 ($0.01-$0.17/image depending on quality)
+      #
+      # fal.ai — character consistency, cheapest
+      #   FAL_KEY=your-key-here ($0.01/image)
+      #
+      # Override provider: IMAGE_PROVIDER=openai|fal|gemini|imagen|together
+      #
+      mockMode: false
+      provider: "openai"
+      openaiImageModel: "gpt-image-1.5"
+      openaiQuality: "medium"
+      falModel: "fal-ai/minimax/image-01/subject-reference"
+      geminiModel: "gemini-3-pro-image-preview"
+      togetherModel: "black-forest-labs/FLUX.1-schnell-Free"
+      aspectRatio: "1:1"
+      imageSize: "2K"
+
+  creative_planner:
+    enabled: true
+    requiresApproval: false
+    description: "Creative Planner Agent — produces image prompts"
+
+  brand_research:
+    enabled: true
+    requiresApproval: false
+    description: "Brand Research — LLM-powered brand and product analysis for creative direction"
+
+# Blocked patterns (for shell tool if ever added)
+blockedPatterns:
+  - "rm -rf /"
+  - "mkfs"
+  - "dd if=.*of=/dev"
+
+# Auto-approved tools
+autoApproved:
+  - creative_planner
+  - brand_research
