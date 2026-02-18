@@ -7,7 +7,10 @@
   "scripts": {
     "build": "tsc",
     "start": "node --env-file=.env dist/apps/cli/main.js",
-    "dev": "node --env-file=.env --import=tsx/esm apps/cli/main.ts"
+    "dev": "node --env-file=.env --import=tsx/esm apps/cli/main.ts",
+    "dev:server": "cd apps/server && npm run dev",
+    "dev:web": "cd apps/web && npm run dev",
+    "install:all": "npm install && cd apps/server && npm install && cd ../web && npm install"
   },
   "dependencies": {
     "@fal-ai/client": "^1.9.0",
