@@ -156,12 +156,20 @@ export type SystemEvent =
   | { type: "response_sent"; payload: OutgoingMessage }
   | { type: "content_approved"; payload: { requestId: string; asset: GeneratedAsset } }
   | { type: "content_rejected"; payload: { requestId: string; reason: string } }
+  | { type: "video_progress"; payload: { taskId: string; percent: number; status: string } }
   | { type: "error"; payload: { message: string; context?: string } };
 
 // ── Instagram Content Generation Types ────────────────────────────────
 
 export type ContentType = "photo" | "reel" | "carousel";
+export type GenerationMode = "image" | "video";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "auto-approved";
+
+export interface VideoGenerationConfig {
+  duration: 5 | 10;
+  aspectRatio: string;
+  mode: "std" | "pro";
+}
 
 export interface PhotoReference {
   photoId: string;
@@ -181,6 +189,7 @@ export interface ContentRequest {
   additionalNotes?: string;
   referencePhoto?: PhotoReference;
   brandResearch?: string;
+  generationMode?: GenerationMode;
   timestamp: number;
 }
 

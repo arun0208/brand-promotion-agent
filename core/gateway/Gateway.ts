@@ -21,10 +21,12 @@ import { ToolController, type ApprovalCallback } from "./ToolController.js";
 import { OrchestratorAgent } from "../agents/OrchestratorAgent.js";
 import { CreativePlannerAgent } from "../agents/CreativePlannerAgent.js";
 import { ImageGenAgent } from "../agents/ImageGenAgent.js";
+import { VideoGenAgent } from "../agents/VideoGenAgent.js";
 import { LongTermMemory } from "../memory/LongTermMemory.js";
 import { PersonalBrandStore } from "../memory/PersonalBrandStore.js";
 import { PhotoStore } from "../memory/PhotoStore.js";
 import type { NanoBananaImageTool } from "../tools/NanoBananaImageTool.js";
+import type { KlingVideoTool } from "../tools/KlingVideoTool.js";
 import { BrandResearchTool } from "../tools/BrandResearchTool.js";
 import { PromptBuilder } from "../../runtime/prompts/PromptBuilder.js";
 import type { ModelFallback } from "../../runtime/llm/ModelFallback.js";
@@ -43,6 +45,7 @@ import type { ModelFallback } from "../../runtime/llm/ModelFallback.js";
 export interface GatewayConfig {
   llm: ModelFallback;
   imageTool: NanoBananaImageTool;
+  videoTool?: KlingVideoTool;
   personalBrandConfigPath?: string;
   approvalCallback?: ApprovalCallback;
   autoApprove?: boolean;
@@ -63,6 +66,7 @@ export class Gateway extends EventEmitter {
   private photoStore: PhotoStore;
   private creativePlanner: CreativePlannerAgent;
   private imageGenAgent: ImageGenAgent;
+  private videoGenAgent?: VideoGenAgent;
   private brandResearchTool: BrandResearchTool;
   private autoApprove: boolean;
   private approvalCallback?: (call: ToolCall, reason: string) => Promise<boolean>;
@@ -114,6 +118,16 @@ export class Gateway extends EventEmitter {
     });
 
     this.imageGenAgent = new ImageGenAgent(config.imageTool);
+
+    // Video generation agent (optional — only if videoTool is provided)
+    if (config.videoTool) {
+      this.videoGenAgent = new VideoGenAgent(config.videoTool);
+
+      // Forward video progress events
+      config.videoTool.on("video_progress", (data: { taskId: string; percent: number; status: string }) => {
+        this.emitEvent({ type: "video_progress", payload: data });
+      });
+    }
   }
 
   /**
@@ -200,10 +214,17 @@ export class Gateway extends EventEmitter {
       ? { photoId: activePhoto.id, storedPath: activePhoto.storedPath, mimeType: activePhoto.mimeType }
       : undefined;
 
+    // Extract generation mode from message metadata
+    const generationMode = (message.metadata.generationMode as ContentRequest["generationMode"]) ?? undefined;
+
     if (contentRequest) {
       // Attach reference photo
       if (photoRef) {
         contentRequest.referencePhoto = photoRef;
+      }
+      // Attach generation mode
+      if (generationMode) {
+        contentRequest.generationMode = generationMode;
       }
 
       // Brand safety check
@@ -222,7 +243,7 @@ export class Gateway extends EventEmitter {
       }
     } else {
       // Free-form message — run the orchestrator with a generic request
-      result = await this.runOrchestratorFreeForm(sessionId, message.text, photoRef);
+      result = await this.runOrchestratorFreeForm(sessionId, message.text, photoRef, generationMode);
     }
 
     // Store assistant response in short-term memory
@@ -281,6 +302,7 @@ export class Gateway extends EventEmitter {
     sessionId: string,
     text: string,
     photoRef?: { photoId: string; storedPath: string; mimeType: string },
+    generationMode?: ContentRequest["generationMode"],
   ): Promise<AgentRunResult> {
     // Create a minimal content request from free-form text
     const request: ContentRequest = {
@@ -290,6 +312,7 @@ export class Gateway extends EventEmitter {
       productDetails: text,
       highlights: [],
       referencePhoto: photoRef,
+      generationMode,
       timestamp: Date.now(),
     };
 
@@ -354,6 +377,51 @@ export class Gateway extends EventEmitter {
         // Route to ImageGenAgent — it extracts main_prompt from planner JSON,
         // then calls NanoBananaImageTool.execute() with the clean prompt
         result = await this.imageGenAgent.generate(call);
+        break;
+
+      case "kling_video_generate":
+        // Handle approval at the Gateway level, then route to VideoGenAgent
+        if (!this.videoGenAgent) {
+          result = {
+            callId: call.id,
+            toolName: call.toolName,
+            output: "",
+            success: false,
+            error: "Video generation is not configured. Set KLING_ACCESS_KEY and KLING_SECRET_KEY.",
+          };
+          break;
+        }
+
+        if (!this.autoApprove) {
+          if (!this.approvalCallback) {
+            result = {
+              callId: call.id,
+              toolName: call.toolName,
+              output: "",
+              success: false,
+              error: "Video generation requires approval but no approval handler is configured",
+            };
+            break;
+          }
+
+          const videoApproved = await this.approvalCallback(
+            call,
+            "Video generation requires your approval before calling the Kling API (takes 3-6 min)",
+          );
+
+          if (!videoApproved) {
+            result = {
+              callId: call.id,
+              toolName: call.toolName,
+              output: "",
+              success: false,
+              error: "User denied video generation",
+            };
+            break;
+          }
+        }
+
+        result = await this.videoGenAgent.generate(call);
         break;
 
       default:

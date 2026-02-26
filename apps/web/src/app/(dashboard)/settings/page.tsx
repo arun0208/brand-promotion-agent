@@ -10,12 +10,15 @@ import {
   Palette,
   Shield,
   Save,
+  Film,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/auth-store";
+import { useChatStore } from "@/stores/chat-store";
 import { api } from "@/lib/api";
 
 export default function SettingsPage() {
   const { user, setUser } = useAuthStore();
+  const { generationMode, setGenerationMode } = useChatStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(user?.name || "");
@@ -282,6 +285,25 @@ export default function SettingsPage() {
             />
           </div>
         </div>
+      </section>
+
+      {/* Default Generation Mode */}
+      <section className="mb-10">
+        <div className="flex items-center gap-2 mb-4">
+          <Film className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-semibold">Default Generation Mode</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">
+          Choose the default output type when you start a new session in the Studio.
+        </p>
+        <select
+          value={generationMode}
+          onChange={(e) => setGenerationMode(e.target.value as "image" | "video")}
+          className="w-full max-w-xs px-4 py-2.5 rounded-lg bg-secondary border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+        >
+          <option value="image">Image (Default)</option>
+          <option value="video">Video (Kling AI)</option>
+        </select>
       </section>
 
       {/* Constraints */}

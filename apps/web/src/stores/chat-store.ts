@@ -2,11 +2,14 @@
 import { create } from "zustand";
 import { connectSocket, disconnectSocket, getSocket } from "@/lib/ws";
 
+type GenerationMode = "image" | "video";
+
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   images?: string[];
+  videos?: string[];
   metadata?: any;
   createdAt: number;
 }
@@ -23,11 +26,19 @@ interface ApprovalRequest {
   args?: any;
 }
 
+interface VideoProgress {
+  taskId: string;
+  percent: number;
+  status: string;
+}
+
 interface ChatState {
   messages: ChatMessage[];
   agentStatus: AgentStatus;
   pendingApproval: ApprovalRequest | null;
   isConnected: boolean;
+  generationMode: GenerationMode;
+  videoProgress: VideoProgress | null;
 
   connect: (token: string) => void;
   disconnect: () => void;
@@ -35,6 +46,7 @@ interface ChatState {
   respondToApproval: (approvalId: string, approved: boolean) => void;
   clearMessages: () => void;
   addMessage: (msg: ChatMessage) => void;
+  setGenerationMode: (mode: GenerationMode) => void;
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -42,6 +54,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   agentStatus: { status: "idle" },
   pendingApproval: null,
   isConnected: false,
+  generationMode: "image",
+  videoProgress: null,
 
   connect: (token: string) => {
     const socket = connectSocket(token);
@@ -72,9 +86,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
         role: "assistant",
         content: data.content,
         images: data.images,
+        videos: data.videos,
         createdAt: Date.now(),
       };
-      set((state) => ({ messages: [...state.messages, msg] }));
+      set((state) => ({
+        messages: [...state.messages, msg],
+        videoProgress: null,
+      }));
     });
 
     socket.on("agent_status", (status: AgentStatus) => {
@@ -87,10 +105,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
       let status: AgentStatus["status"] = "processing";
       if (content.includes("brand_research")) status = "researching";
       else if (content.includes("creative_planner")) status = "planning";
-      else if (content.includes("nano_banana") || content.includes("generate"))
+      else if (
+        content.includes("nano_banana") ||
+        content.includes("kling_video") ||
+        content.includes("generate")
+      )
         status = "generating";
 
       set({ agentStatus: { status, message: step.content } });
+    });
+
+    socket.on("video_progress", (data: VideoProgress) => {
+      set({ videoProgress: data });
     });
 
     socket.on("approval_request", (data: ApprovalRequest) => {
@@ -120,6 +146,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const socket = getSocket();
     if (!socket) return;
 
+    const { generationMode } = get();
+
     // Add user message optimistically
     const userMsg: ChatMessage = {
       id: `user_${Date.now()}`,
@@ -130,9 +158,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => ({
       messages: [...state.messages, userMsg],
       agentStatus: { status: "processing", message: "Sending to agent..." },
+      videoProgress: null,
     }));
 
-    socket.emit("message", { text });
+    socket.emit("message", { text, generationMode });
   },
 
   respondToApproval: (approvalId: string, approved: boolean) => {
@@ -153,5 +182,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   addMessage: (msg: ChatMessage) => {
     set((state) => ({ messages: [...state.messages, msg] }));
+  },
+
+  setGenerationMode: (mode: GenerationMode) => {
+    set({ generationMode: mode });
   },
 }));

@@ -76,6 +76,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
         args: data.call.args,
       });
     });
+
+    this.agentService.on("video_progress", (data: any) => {
+      // Broadcast video progress to all connected sockets
+      this.server?.emit("video_progress", {
+        taskId: data.taskId,
+        percent: data.percent,
+        status: data.status,
+      });
+    });
   }
 
   async handleConnection(client: Socket) {
@@ -119,7 +128,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   @SubscribeMessage("message")
   async handleMessage(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { text: string },
+    @MessageBody() data: { text: string; generationMode?: string },
   ) {
     const userId = this.socketUsers.get(client.id);
     if (!userId) {
@@ -127,13 +136,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       return;
     }
 
-    this.logger.log(`Message from ${userId}: ${data.text.slice(0, 100)}`);
+    this.logger.log(`Message from ${userId}: ${data.text.slice(0, 100)} [mode: ${data.generationMode ?? "image"}]`);
 
     // Emit "processing" state
     client.emit("agent_status", { status: "processing", message: "Agent is working..." });
 
     try {
-      const result = await this.chatService.processMessage(userId, data.text);
+      const result = await this.chatService.processMessage(userId, data.text, data.generationMode);
 
       client.emit("agent_response", {
         id: result.id,

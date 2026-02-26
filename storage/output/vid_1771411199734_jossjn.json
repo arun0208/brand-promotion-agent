@@ -1,0 +1,13 @@
+{
+  "id": "vid_1771411199734_jossjn",
+  "prompt": "Using the person from the reference photo, depict a dynamic scene in an urban running environment, showcasing the Nike Air Zoom Pegasus shoes. The subject is in motion, jogging confidently through a city street at golden hour, with the sun casting warm, natural light. The subject wears a fitted deep navy t-shirt and crisp white sneakers, with minimal accessories. The video starts with a close-up of the shoes hitting the pavement, emphasizing their comfort and speed. The camera slowly pans upwards to reveal the subject's athletic form and confident expression as they run. The subject occasionally glances at the shoes with a satisfied smile, highlighting their marathon-readiness. The background features a blurred cityscape, giving a sense of movement and energy. Text overlay includes the Nike logo in the top right corner and the product name 'Air Zoom Pegasus' in sleek, modern font at the bottom. The tagline 'Run Your Way' appears briefly at the end, styled in a bold, aspirational font. The overall aesthetic is clean and aspirational, with a natural Instagram-realism feel.",
+  "duration": 5,
+  "aspectRatio": "9:16",
+  "referencePhotoPath": "/Users/arunsharma/Documents/Projects/agent-orchestration/personal-brand-agent-orchestrator/storage/photos/photo_1770622566333_hgygpu.jpg",
+  "provider": "kling",
+  "model": "kling-v2",
+  "mode": "std",
+  "mockMode": true,
+  "generatedAt": "2026-02-18T10:39:59.735Z",
+  "note": "This is a mock video generation. Set KLING_ACCESS_KEY and KLING_SECRET_KEY for real videos."
+}

@@ -1,0 +1,13 @@
+{
+  "id": "vid_1771411073356_y2cc5s",
+  "prompt": "Using the person from the reference photo, create a dynamic video showcasing the Nike Air Zoom Pegasus in an aspirational lifestyle context. The scene is set in a sunlit urban park during the golden hour, highlighting the vibrant colors of the shoes. The subject is jogging effortlessly, showcasing the comfort and speed of the Air Zoom Pegasus. The video begins with the subject standing still, tying the laces, then smoothly transitioning into a run. The camera captures a close-up of the shoes in motion, highlighting the visible Air Zoom cushioning technology. The subject wears a fitted navy t-shirt and crisp white shorts, complementing the Nike color palette. As the subject runs, their confident smile and athletic build emphasize the marathon-readiness of the shoes. Brand logo overlays appear subtly on the lower right corner, and the text 'Air Zoom Pegasus - Comfort. Speed. Marathon-Ready.' appears briefly on the top left in a sleek white font, maintaining readability without obstructing the view. The video ends with a slow-motion capture of the subject finishing their run, the shoes prominently in focus, leaving a lasting impression of athleticism and innovation.",
+  "duration": 5,
+  "aspectRatio": "9:16",
+  "referencePhotoPath": "/Users/arunsharma/Documents/Projects/agent-orchestration/personal-brand-agent-orchestrator/storage/photos/photo_1770622566333_hgygpu.jpg",
+  "provider": "kling",
+  "model": "kling-v2",
+  "mode": "std",
+  "mockMode": true,
+  "generatedAt": "2026-02-18T10:37:53.356Z",
+  "note": "This is a mock video generation. Set KLING_ACCESS_KEY and KLING_SECRET_KEY for real videos."
+}

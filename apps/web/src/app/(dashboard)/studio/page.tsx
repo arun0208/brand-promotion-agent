@@ -13,16 +13,21 @@ import {
   Trash2,
   Bot,
   User,
+  Video,
+  Film,
 } from "lucide-react";
 import { useChatStore } from "@/stores/chat-store";
 import { getImageUrl } from "@/lib/api";
+
+const isVideoPath = (path: string) =>
+  /\.(mp4|webm|mov)$/i.test(path);
 
 const statusConfig: Record<string, { icon: any; label: string; color: string }> = {
   idle: { icon: Sparkles, label: "Ready", color: "text-muted-foreground" },
   processing: { icon: Loader2, label: "Processing...", color: "text-primary" },
   researching: { icon: Search, label: "Researching brand...", color: "text-blue-400" },
   planning: { icon: Palette, label: "Planning creative...", color: "text-purple-400" },
-  generating: { icon: ImageIcon, label: "Generating image...", color: "text-emerald-400" },
+  generating: { icon: ImageIcon, label: "Generating...", color: "text-emerald-400" },
 };
 
 export default function StudioPage() {
@@ -33,6 +38,9 @@ export default function StudioPage() {
     sendMessage,
     respondToApproval,
     clearMessages,
+    generationMode,
+    setGenerationMode,
+    videoProgress,
   } = useChatStore();
 
   const [input, setInput] = useState("");
@@ -83,14 +91,42 @@ export default function StudioPage() {
             )}
           </div>
         </div>
-        <button
-          onClick={clearMessages}
-          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-destructive transition-colors"
-          title="Clear chat history"
-        >
-          <Trash2 className="w-4 h-4" />
-          Clear
-        </button>
+        <div className="flex items-center gap-3">
+          {/* Mode Toggle */}
+          <div className="flex items-center bg-secondary rounded-lg p-0.5 border border-border">
+            <button
+              onClick={() => setGenerationMode("image")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                generationMode === "image"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              Image
+            </button>
+            <button
+              onClick={() => setGenerationMode("video")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
+                generationMode === "video"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Film className="w-3.5 h-3.5" />
+              Video
+            </button>
+          </div>
+
+          <button
+            onClick={clearMessages}
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-destructive transition-colors"
+            title="Clear chat history"
+          >
+            <Trash2 className="w-4 h-4" />
+            Clear
+          </button>
+        </div>
       </div>
 
       {/* Messages Area */}
@@ -181,6 +217,25 @@ export default function StudioPage() {
                     ))}
                   </div>
                 )}
+
+                {/* Render videos if present */}
+                {msg.videos && msg.videos.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    {msg.videos.map((vidPath, i) => (
+                      <div
+                        key={i}
+                        className="rounded-xl overflow-hidden border border-border"
+                      >
+                        <video
+                          src={getImageUrl(vidPath)}
+                          controls
+                          className="w-full max-w-md rounded-xl"
+                          preload="metadata"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               {msg.role === "user" && (
                 <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0 mt-1">
@@ -206,6 +261,36 @@ export default function StudioPage() {
                 <Loader2 className="w-3 h-3 animate-spin" />
                 <span>{agentStatus.message}</span>
               </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Video progress indicator */}
+        {videoProgress && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex items-start gap-3"
+          >
+            <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center flex-shrink-0 mt-1">
+              <Film className="w-4 h-4 text-purple-400" />
+            </div>
+            <div className="bg-card border border-border rounded-2xl rounded-tl-md px-4 py-3 min-w-[250px]">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
+                <Video className="w-3 h-3 animate-pulse text-purple-400" />
+                <span>Generating video... {videoProgress.percent}%</span>
+              </div>
+              <div className="w-full bg-secondary rounded-full h-2">
+                <motion.div
+                  className="bg-gradient-to-r from-purple-500 to-blue-500 h-2 rounded-full"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${videoProgress.percent}%` }}
+                  transition={{ duration: 0.5 }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-1.5">
+                {videoProgress.status}
+              </p>
             </div>
           </motion.div>
         )}
@@ -264,7 +349,7 @@ export default function StudioPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Describe what you want to create..."
+              placeholder={generationMode === "video" ? "Describe the video you want to create..." : "Describe the image you want to create..."}
               rows={1}
               className="w-full resize-none px-4 py-3 rounded-xl bg-secondary border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
               style={{ maxHeight: 120, minHeight: 44 }}

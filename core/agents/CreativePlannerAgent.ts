@@ -46,6 +46,8 @@ export class CreativePlannerAgent {
     const tone = (call.args.tone as string) ?? "aspirational, authentic";
     const contentType = (call.args.content_type as string) ?? "photo";
     const hasReferencePhoto = (call.args.has_reference_photo as string) === "true";
+    const generationMode = (call.args.generation_mode as string) ?? "image";
+    const isVideoMode = generationMode === "video";
 
     const brandProfile = this.deps.brandStore.getProfileSummary();
 
@@ -59,15 +61,27 @@ export class CreativePlannerAgent {
         pastExperience.map((f) => `- ${f.content}`).join("\n")
       : "";
 
+    const mediaType = isVideoMode ? "video" : "image";
+
+    // Build JSON schema based on mode
+    const videoFields = isVideoMode
+      ? [
+          '  "motion_description": "How elements in the scene should move — subject actions, environmental motion, dynamic elements",',
+          '  "camera_movement": "Camera movement style: static, slow pan left/right, zoom in/out, tracking shot, orbit, etc.",',
+          '  "video_duration": 5,',
+        ]
+      : [];
+
     const systemPrompt = [
-      "You are an expert Instagram content prompt engineer.",
-      "Your job is to create a single, production-grade image generation prompt.",
+      `You are an expert Instagram content prompt engineer.`,
+      `Your job is to create a single, production-grade ${mediaType} generation prompt.`,
       "",
       "You must output a JSON object with this exact structure:",
       "```json",
       "{",
-      '  "main_prompt": "A detailed, comma-separated image prompt for AI image generation. Include subject description, environment, lighting, camera, composition, style, AND text/branding overlay instructions.",',
+      `  "main_prompt": "A detailed, comma-separated ${mediaType} prompt for AI ${mediaType} generation. Include subject description, environment, lighting, camera, composition, style, AND text/branding overlay instructions.${isVideoMode ? " Include motion and action descriptions." : ""}",`,
       '  "negative_prompt": "What to avoid. E.g., blurry, distorted faces, watermarks, unrealistic skin, bad anatomy.",',
+      ...videoFields,
       '  "subject": {',
       '    "face_description": "Exact face description from the personal brand profile",',
       '    "pose": "Specific pose description",',
@@ -91,10 +105,10 @@ export class CreativePlannerAgent {
       '    "brand_colors": ["colors", "from", "brand"]',
       "  },",
       '  "text_overlay": {',
-      '    "brand_logo": "Description of the brand logo and where it should be placed (e.g., top-right corner, bottom-left, etc.)",',
-      '    "product_name_text": "The product name text that should appear on the image and its placement",',
+      '    "brand_logo": "Description of the brand logo and where it should be placed",',
+      '    "product_name_text": "The product name text that should appear and its placement",',
       '    "tagline": "A short promotional tagline or call-to-action text if appropriate",',
-      '    "text_style": "Font style, color, and treatment (e.g., bold white sans-serif with subtle drop shadow)"',
+      '    "text_style": "Font style, color, and treatment"',
       "  },",
       '  "style": {',
       '    "aesthetic": "Visual aesthetic",',
@@ -105,34 +119,44 @@ export class CreativePlannerAgent {
       "```",
       "",
       "CRITICAL RULES:",
-      "- The main_prompt must be a single detailed string suitable for AI image generation APIs",
+      `- The main_prompt must be a single detailed string suitable for AI ${mediaType} generation APIs`,
       hasReferencePhoto
-        ? "- A REFERENCE PHOTO of the user is available. The image generator has the user's actual photo."
-        + "\n- Focus the main_prompt on SCENE, COMPOSITION, PRODUCT PLACEMENT, LIGHTING, and STYLE."
-        + "\n- Do NOT over-describe the user's face/body — the reference photo handles likeness."
-        + "\n- Instead, describe the user's pose, clothing, and interaction with the product."
-        + "\n- Start the main_prompt with: 'Using the person from the reference photo, ...'"
+        ? `- A REFERENCE PHOTO of the user is available. The ${mediaType} generator has the user's actual photo.`
+        + `\n- Focus the main_prompt on SCENE, COMPOSITION, PRODUCT PLACEMENT, LIGHTING, and STYLE.`
+        + `\n- Do NOT over-describe the user's face/body — the reference photo handles likeness.`
+        + `\n- Instead, describe the user's pose, clothing, and interaction with the product.`
+        + `\n- Start the main_prompt with: 'Using the person from the reference photo, ...'`
         : "- Always use the EXACT face description from the personal brand profile in the main_prompt",
       "- Product must be naturally integrated, not awkwardly placed",
-      "- The image must look like a real Instagram influencer post, not an ad",
+      `- The ${mediaType} must look like a real Instagram influencer post, not an ad`,
       "- Output ONLY the JSON, no other text",
+      ...(isVideoMode
+        ? [
+            "",
+            "VIDEO-SPECIFIC RULES:",
+            "- Describe MOTION clearly: how the subject moves, picks up the product, gestures, etc.",
+            "- Include camera_movement: static, slow pan, zoom in, tracking shot, orbit, etc.",
+            "- Think about the 5-10 second story arc: what happens from start to finish",
+            "- Include dynamic elements: flowing hair, product unboxing, active lifestyle moments",
+            "- The video should feel cinematic and Instagram-worthy",
+          ]
+        : []),
       "",
       "BRANDING & TEXT OVERLAY RULES (VERY IMPORTANT):",
-      "- The image MUST include the brand's logo rendered somewhere visible and aesthetically appropriate",
-      "- The product name MUST appear as clean, readable text on the image",
-      "- Add a short promotional tagline or catchy text (e.g., 'Just Do It', 'Fuel Your Run', 'New Drop') if it fits the brand",
-      "- Text should be styled to complement the image — consider using bold, modern fonts with brand colors",
+      `- The ${mediaType} MUST include the brand's logo rendered somewhere visible and aesthetically appropriate`,
+      `- The product name MUST appear as clean, readable text on the ${mediaType}`,
+      "- Add a short promotional tagline or catchy text if it fits the brand",
+      "- Text should be styled to complement the visuals",
       "- Place text/logo where it doesn't obscure the subject but is clearly visible",
-      "- Common placements: brand logo in top corner, product name as a banner at bottom, tagline as overlay text",
-      "- The overall feel should be a polished PROMOTIONAL COVER IMAGE or Instagram ad, not just a plain photo",
-      "- Include these text/branding instructions DIRECTLY in the main_prompt so the image generator renders them",
+      `- The overall feel should be a polished PROMOTIONAL ${isVideoMode ? "VIDEO" : "COVER IMAGE"} or Instagram ad`,
+      `- Include these text/branding instructions DIRECTLY in the main_prompt so the ${mediaType} generator renders them`,
       "",
       brandProfile,
       pastContext,
     ].join("\n");
 
     const userMessage = [
-      `Create an image prompt for a ${contentType} post:`,
+      `Create ${isVideoMode ? "a video" : "an image"} prompt for a ${contentType} post:`,
       `- Brand: ${brandName}`,
       `- Product: ${productName}`,
       `- Details: ${productDetails}`,

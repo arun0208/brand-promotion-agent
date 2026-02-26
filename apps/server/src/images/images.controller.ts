@@ -9,25 +9,18 @@ export class ImagesController {
   private photosDir = resolve(process.cwd(), "storage", "photos");
 
   @Get("output/:filename")
-  serveOutputImage(@Param("filename") filename: string, @Res() res: Response) {
+  serveOutputFile(@Param("filename") filename: string, @Res() res: Response) {
     // Sanitize filename — no path traversal
     const safe = filename.replace(/[^a-zA-Z0-9._-]/g, "");
     const filepath = resolve(this.outputDir, safe);
 
     if (!existsSync(filepath)) {
-      throw new NotFoundException("Image not found");
+      throw new NotFoundException("File not found");
     }
 
-    // Determine content type
+    // Determine content type (supports images and videos)
     const ext = safe.split(".").pop()?.toLowerCase();
-    const contentType =
-      ext === "png"
-        ? "image/png"
-        : ext === "jpg" || ext === "jpeg"
-          ? "image/jpeg"
-          : ext === "webp"
-            ? "image/webp"
-            : "application/octet-stream";
+    const contentType = this.getContentType(ext);
 
     res.setHeader("Content-Type", contentType);
     res.setHeader("Cache-Control", "public, max-age=86400");
@@ -44,17 +37,22 @@ export class ImagesController {
     }
 
     const ext = safe.split(".").pop()?.toLowerCase();
-    const contentType =
-      ext === "png"
-        ? "image/png"
-        : ext === "jpg" || ext === "jpeg"
-          ? "image/jpeg"
-          : ext === "webp"
-            ? "image/webp"
-            : "application/octet-stream";
+    const contentType = this.getContentType(ext);
 
     res.setHeader("Content-Type", contentType);
     res.setHeader("Cache-Control", "public, max-age=86400");
     res.sendFile(filepath);
+  }
+
+  private getContentType(ext?: string): string {
+    switch (ext) {
+      case "png": return "image/png";
+      case "jpg": case "jpeg": return "image/jpeg";
+      case "webp": return "image/webp";
+      case "mp4": return "video/mp4";
+      case "webm": return "video/webm";
+      case "mov": return "video/quicktime";
+      default: return "application/octet-stream";
+    }
   }
 }

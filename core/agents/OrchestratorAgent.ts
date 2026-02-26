@@ -48,9 +48,10 @@ export class OrchestratorAgent {
   /**
    * The tools the orchestrator can call.
    * These are "virtual" tools — they route to other agents.
+   * When generationMode is "video", the video tool replaces the image tool.
    */
-  private getTools(): ToolDefinition[] {
-    return [
+  private getTools(generationMode?: string): ToolDefinition[] {
+    const tools: ToolDefinition[] = [
       {
         name: "brand_research",
         description:
@@ -68,9 +69,9 @@ export class OrchestratorAgent {
         name: "creative_planner",
         description:
           "Call the Creative Planner Agent to analyze brand, product, and personal brand, " +
-          "then produce a detailed, production-grade image generation prompt. " +
-          "Input: JSON with brand_name, product_name, product_details, highlights, campaign_goal, tone, content_type, has_reference_photo. " +
-          "Output: A structured image prompt ready for the image generation API.",
+          `then produce a detailed, production-grade ${generationMode === "video" ? "video" : "image"} generation prompt. ` +
+          "Input: JSON with brand_name, product_name, product_details, highlights, campaign_goal, tone, content_type, has_reference_photo, generation_mode. " +
+          `Output: A structured ${generationMode === "video" ? "video" : "image"} prompt ready for the generation API.`,
         parameters: {
           brand_name: { type: "string", description: "The brand name", required: true },
           product_name: { type: "string", description: "The product name", required: true },
@@ -80,10 +81,30 @@ export class OrchestratorAgent {
           tone: { type: "string", description: "Desired tone (e.g., energetic, aspirational)", required: false },
           content_type: { type: "string", description: "photo, reel, or carousel", required: false },
           has_reference_photo: { type: "string", description: "Set to 'true' if a reference photo of the user is available", required: false },
+          generation_mode: { type: "string", description: "Set to 'video' for video generation, 'image' for image generation", required: false },
         },
         requiresApproval: false,
       },
-      {
+    ];
+
+    if (generationMode === "video") {
+      tools.push({
+        name: "kling_video_generate",
+        description:
+          "Call the Video Generation Agent to produce a video using Kling AI. " +
+          "If a reference photo is available, include reference_photo_path and reference_photo_mime for image-to-video. " +
+          "Output: Generated video path and metadata. Videos take 3-6 minutes to generate.",
+        parameters: {
+          prompt: { type: "string", description: "The detailed video generation prompt describing scene, action, motion, and mood", required: true },
+          duration: { type: "number", description: "Video duration in seconds: 5 or 10. Default: 5", required: false },
+          aspect_ratio: { type: "string", description: "Aspect ratio: '16:9' (landscape), '9:16' (portrait/reels), '1:1' (square). Default: '16:9'", required: false },
+          reference_photo_path: { type: "string", description: "Absolute path to reference image for image-to-video generation", required: false },
+          reference_photo_mime: { type: "string", description: "MIME type of the reference photo. Default: image/jpeg", required: false },
+        },
+        requiresApproval: true,
+      });
+    } else {
+      tools.push({
         name: "nano_banana_generate",
         description:
           "Call the Image Generation Agent to produce an image using Nano Banana API. " +
@@ -98,8 +119,10 @@ export class OrchestratorAgent {
           reference_photo_mime: { type: "string", description: "MIME type of the reference photo (e.g., image/jpeg). Default: image/jpeg", required: false },
         },
         requiresApproval: true,
-      },
-    ];
+      });
+    }
+
+    return tools;
   }
 
   /**
@@ -108,57 +131,76 @@ export class OrchestratorAgent {
   private buildSystemPrompt(request: ContentRequest): LLMMessage[] {
     const brandProfile = this.deps.brandStore.getProfileSummary();
 
+    const isVideoMode = request.generationMode === "video";
+    const genToolName = isVideoMode ? "kling_video_generate" : "nano_banana_generate";
+    const mediaType = isVideoMode ? "video" : "image";
+
     // Build photo context section
     const photoContext = request.referencePhoto
       ? [
           "",
           "## Reference Photo",
-          "A reference photo of the user is available for image generation.",
+          `A reference photo of the user is available for ${mediaType} generation.`,
           `- Photo path: ${request.referencePhoto.storedPath}`,
           `- MIME type: ${request.referencePhoto.mimeType}`,
           "",
-          "CRITICAL: When calling nano_banana_generate, you MUST include:",
+          `CRITICAL: When calling ${genToolName}, you MUST include:`,
           `  reference_photo_path: "${request.referencePhoto.storedPath}"`,
           `  reference_photo_mime: "${request.referencePhoto.mimeType}"`,
-          "The image generator will use this photo to maintain the user's actual appearance.",
+          `The ${mediaType} generator will use this photo to maintain the user's actual appearance.`,
           "",
           "When calling creative_planner, set has_reference_photo to 'true'.",
         ].join("\n")
       : [
           "",
           "## Reference Photo",
-          "No reference photo available. The image generator will create based on the text description in the brand profile.",
+          `No reference photo available. The ${mediaType} generator will create based on the text description in the brand profile.`,
         ].join("\n");
 
     const systemMessage = [
       "You are the Creative Director for an Instagram personal brand content system.",
       "",
+      `## Generation Mode: ${isVideoMode ? "VIDEO" : "IMAGE"}`,
+      isVideoMode
+        ? "You are generating a SHORT VIDEO (5-10 seconds) for Instagram Reels/Stories."
+        : "",
+      "",
       "Your workflow (follow this EXACT order):",
       "1. FIRST: Call brand_research to learn about the brand and product",
-      "2. THEN: Call creative_planner with the research findings to produce a detailed image prompt",
-      "3. Review the planner's output for quality and brand alignment",
-      "4. FINALLY: Call nano_banana_generate with the final prompt to create the image",
+      `2. THEN: Call creative_planner with the research findings to produce a detailed ${mediaType} prompt${isVideoMode ? " (set generation_mode to 'video')" : ""}`,
+      `3. Review the planner's output for quality and brand alignment`,
+      `4. FINALLY: Call ${genToolName} with the final prompt to create the ${mediaType}`,
       "5. Present the result to the user AND ask for feedback",
-      "6. If user wants changes, call creative_planner again with their feedback, then regenerate",
+      `6. If user wants changes, call creative_planner again with their feedback, then regenerate`,
       "",
       "IMPORTANT RULES:",
       "- ALWAYS call brand_research FIRST before anything else.",
-      "- You do NOT write image prompts yourself. Always use the creative_planner tool.",
-      "- You do NOT generate images yourself. Always use the nano_banana_generate tool.",
+      `- You do NOT write ${mediaType} prompts yourself. Always use the creative_planner tool.`,
+      `- You do NOT generate ${mediaType}s yourself. Always use the ${genToolName} tool.`,
       "- Include brand research findings in the product_details when calling creative_planner.",
       "- You are the decision-maker and quality gate.",
       "- If the planner's output seems off-brand, request a revision by calling it again with adjusted parameters.",
+      ...(isVideoMode
+        ? [
+            "",
+            "VIDEO-SPECIFIC RULES:",
+            "- Videos are 5 or 10 seconds long. Default to 5 seconds.",
+            "- Think about MOTION: how the subject moves, camera movement, dynamic elements.",
+            "- For Reels, use 9:16 aspect ratio. For feed, use 1:1 or 16:9.",
+            "- Video generation takes 3-6 minutes. Inform the user about the wait time.",
+          ]
+        : []),
       "",
       "POST-GENERATION FEEDBACK LOOP:",
-      "- After the image is generated successfully, ALWAYS present the result and ask the user:",
-      '  "Here\'s your generated image! 📸 Saved at: [path]"',
-      '  "Are you happy with this image? You can:"',
+      `- After the ${mediaType} is generated successfully, ALWAYS present the result and ask the user:`,
+      `  "Here's your generated ${mediaType}! ${isVideoMode ? "🎬" : "📸"} Saved at: [path]"`,
+      `  "Are you happy with this ${mediaType}? You can:"`,
       '  "1. ✅ Approve — say \'looks good\', \'approved\', \'done\', etc."',
-      '  "2. 🔄 Request changes — describe what you want different (e.g., \'make the lighting warmer\', \'change to outdoor setting\', \'add more brand colors\')"',
-      "- If the user requests changes, incorporate their feedback and call creative_planner again with updated parameters,",
-      "  then call nano_banana_generate again with the new prompt.",
+      `  "2. 🔄 Request changes — describe what you want different"`,
+      `- If the user requests changes, incorporate their feedback and call creative_planner again,`,
+      `  then call ${genToolName} again with the new prompt.`,
       "- You can iterate as many times as the user wants until they approve.",
-      "- When the user approves, present the final image path and a suggested Instagram caption.",
+      `- When the user approves, present the final ${mediaType} path and a suggested Instagram caption.`,
       "",
       brandProfile,
       photoContext,
@@ -195,6 +237,9 @@ export class OrchestratorAgent {
     const state = new AgentState(sessionId);
     const messages = this.buildSystemPrompt(request);
 
+    const isVideoMode = request.generationMode === "video";
+    const genToolName = isVideoMode ? "kling_video_generate" : "nano_banana_generate";
+
     // Inject previous conversation history for feedback/iteration continuity
     // This allows the orchestrator to see prior generations and user feedback
     if (this.deps.conversationHistory && this.deps.conversationHistory.length > 0) {
@@ -203,8 +248,8 @@ export class OrchestratorAgent {
         content: [
           "## Previous Conversation Context",
           "The user has been interacting with you previously in this session.",
-          "Below is the conversation history. If the user is providing feedback on a previously generated image,",
-          "incorporate their feedback and call creative_planner + nano_banana_generate again with the changes.",
+          `Below is the conversation history. If the user is providing feedback on a previously generated ${isVideoMode ? "video" : "image"},`,
+          `incorporate their feedback and call creative_planner + ${genToolName} again with the changes.`,
           "",
           ...this.deps.conversationHistory.map(
             (m) => `[${m.role.toUpperCase()}]: ${m.content.slice(0, 500)}`,
@@ -213,7 +258,7 @@ export class OrchestratorAgent {
       });
     }
 
-    const tools = this.getTools();
+    const tools = this.getTools(request.generationMode);
 
     while (!state.isFinished && !state.isOverLimit) {
       const response = await this.deps.callLLM(messages, tools);

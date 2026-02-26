@@ -1,7 +1,7 @@
 import { createInterface, type Interface as ReadlineInterface } from "node:readline";
 import type { ChannelAdapter } from "../ChannelAdapter.js";
 import type { Gateway } from "../../core/gateway/Gateway.js";
-import type { NormalizedMessage, OutgoingMessage, ToolCall } from "../../core/types.js";
+import type { NormalizedMessage, OutgoingMessage, ToolCall, GenerationMode } from "../../core/types.js";
 
 /**
  * CliAdapter — terminal-based I/O for the personal brand orchestrator.
@@ -24,6 +24,7 @@ import type { NormalizedMessage, OutgoingMessage, ToolCall } from "../../core/ty
 export class CliAdapter implements ChannelAdapter {
   private rl: ReadlineInterface | null = null;
   private gateway: Gateway | null = null;
+  private generationMode: GenerationMode = "image";
 
   async start(gateway: Gateway): Promise<void> {
     this.gateway = gateway;
@@ -46,6 +47,9 @@ export class CliAdapter implements ChannelAdapter {
 
     console.log("Personal Brand Agent Orchestrator — Ready");
     console.log("Type /help for available commands, or send a content request.\n");
+
+    // Ask for generation mode
+    await this.promptGenerationMode();
 
     // Show photo status on startup
     this.showPhotoStatusOnStartup();
@@ -146,6 +150,10 @@ export class CliAdapter implements ChannelAdapter {
         this.showStatus();
         break;
 
+      case "/mode":
+        await this.promptGenerationMode();
+        break;
+
       case "/clear":
         console.log("\nConversation cleared.\n");
         break;
@@ -179,6 +187,7 @@ export class CliAdapter implements ChannelAdapter {
 ║    /facts      — Show all long-term memory facts                  ║
 ║                                                                  ║
 ║  System:                                                         ║
+║    /mode       — Switch between image and video generation         ║
 ║    /status     — Show session & system stats                      ║
 ║    /clear      — Clear current conversation                       ║
 ║    /help       — Show this help                                   ║
@@ -263,6 +272,7 @@ export class CliAdapter implements ChannelAdapter {
     console.log(`
 ## System Status
 
+  Mode:      ${this.generationMode === "video" ? "🎬 Video" : "📸 Image"}
   Sessions:  ${activeSessions} active / ${totalSessions} total
   Lanes:     ${activeLanes} active / ${totalLanes} total
   Tools:     ${tools} registered
@@ -278,9 +288,26 @@ export class CliAdapter implements ChannelAdapter {
       sender: "cli-user",
       channel: "cli",
       sessionId: "",
-      metadata: {},
+      metadata: { generationMode: this.generationMode },
       timestamp: Date.now(),
     };
+  }
+
+  /**
+   * Prompt user to select generation mode at startup.
+   */
+  private async promptGenerationMode(): Promise<void> {
+    const choice = await this.ask(
+      "🎨 Select generation mode:\n  (1) Image — generate still images\n  (2) Video — generate short videos (Kling AI)\n  > ",
+    );
+    const trimmed = choice.trim();
+    if (trimmed === "2" || trimmed.toLowerCase() === "video" || trimmed.toLowerCase() === "v") {
+      this.generationMode = "video";
+      console.log("  🎬 Video mode selected\n");
+    } else {
+      this.generationMode = "image";
+      console.log("  📸 Image mode selected\n");
+    }
   }
 
   /**

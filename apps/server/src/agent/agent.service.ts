@@ -10,6 +10,7 @@ import {
   NanoBananaImageTool,
   OPENAI_IMAGE_MODELS,
 } from "../../../../core/tools/NanoBananaImageTool.js";
+import { KlingVideoTool } from "../../../../core/tools/KlingVideoTool.js";
 import type {
   LLMClientOptions,
   NormalizedMessage,
@@ -93,10 +94,22 @@ export class AgentService implements OnModuleInit {
       togetherApiKey: process.env.TOGETHER_API_KEY,
     });
 
+    // Configure video generation (Kling AI)
+    const klingAccessKey = process.env.KLING_ACCESS_KEY;
+    const klingSecretKey = process.env.KLING_SECRET_KEY;
+    const videoTool = new KlingVideoTool({
+      klingAccessKey,
+      klingSecretKey,
+      mockMode: !klingAccessKey || !klingSecretKey,
+      duration: (parseInt(process.env.VIDEO_DURATION ?? "5") as 5 | 10) || 5,
+      mode: (process.env.VIDEO_MODE as "std" | "pro") ?? "std",
+    });
+
     // Create Gateway
     this.gateway = new Gateway({
       llm,
       imageTool,
+      videoTool,
       autoApprove: false, // Web uses WS-based approval
     });
 
@@ -126,6 +139,9 @@ export class AgentService implements OnModuleInit {
       if (event.type === "tool_executed") {
         this.emit("tool_executed", event.payload);
       }
+      if (event.type === "video_progress") {
+        this.emit("video_progress", event.payload);
+      }
     });
 
     this.logger.log("Agent Gateway initialized successfully");
@@ -133,19 +149,21 @@ export class AgentService implements OnModuleInit {
       `LLM providers: ${models.map((m) => `${m.provider}/${m.model}`).join(", ")}`,
     );
     this.logger.log(`Image provider: ${provider}`);
+    this.logger.log(`Video provider: ${klingAccessKey ? "Kling AI" : "mock mode"}`);
+
   }
 
   /**
    * Send a message to the agent system on behalf of a user.
    */
-  async sendMessage(userId: string, text: string): Promise<AgentRunResult> {
+  async sendMessage(userId: string, text: string, generationMode?: string): Promise<AgentRunResult> {
     const message: NormalizedMessage = {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       text,
       sender: userId,
       channel: "web",
       sessionId: "",
-      metadata: {},
+      metadata: generationMode ? { generationMode } : {},
       timestamp: Date.now(),
     };
 

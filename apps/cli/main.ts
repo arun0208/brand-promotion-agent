@@ -1,6 +1,7 @@
 import { Gateway } from "../../core/gateway/Gateway.js";
 import { NanoBananaImageTool, GEMINI_MODELS, IMAGEN_MODELS, FAL_MODELS, OPENAI_IMAGE_MODELS } from "../../core/tools/NanoBananaImageTool.js";
 import type { ImageProvider } from "../../core/tools/NanoBananaImageTool.js";
+import { KlingVideoTool } from "../../core/tools/KlingVideoTool.js";
 import { ModelFallback } from "../../runtime/llm/ModelFallback.js";
 import { CliAdapter } from "../../channels/cli/CliAdapter.js";
 import type { LLMClientOptions } from "../../core/types.js";
@@ -189,14 +190,33 @@ async function main(): Promise<void> {
     console.log(`  Option 3: GOOGLE_CLOUD_PROJECT=your-project (Vertex AI)`);
   }
 
-  // 4. Create Gateway (the control plane)
+  // 4. Configure video generation tool (Kling AI)
+  const klingAccessKey = process.env.KLING_ACCESS_KEY;
+  const klingSecretKey = process.env.KLING_SECRET_KEY;
+
+  const videoTool = new KlingVideoTool({
+    klingAccessKey,
+    klingSecretKey,
+    mockMode: !klingAccessKey || !klingSecretKey,
+    duration: (parseInt(process.env.VIDEO_DURATION ?? "5") as 5 | 10) || 5,
+    mode: (process.env.VIDEO_MODE as "std" | "pro") ?? "std",
+  });
+
+  if (klingAccessKey && klingSecretKey) {
+    console.log(`Video generation: Kling AI (model: kling-v1-6)`);
+  } else {
+    console.log(`Video generation: MOCK MODE (set KLING_ACCESS_KEY + KLING_SECRET_KEY for real videos)`);
+  }
+
+  // 5. Create Gateway (the control plane)
   const gateway = new Gateway({
     llm,
     imageTool,
+    videoTool,
     autoApprove: process.env.AUTO_APPROVE === "true",
   });
 
-  // 5. Set up observability (log all events)
+  // 6. Set up observability (log all events)
   const verbose = process.env.VERBOSE === "true";
   gateway.on("*", (event: { type: string; payload?: unknown }) => {
     if (event.type === "error") {
@@ -212,13 +232,13 @@ async function main(): Promise<void> {
     }
   });
 
-  // 6. Show loaded personal brand info
+  // 7. Show loaded personal brand info
   const brandProfile = gateway.brand.getProfile();
   console.log(`Personal brand: ${brandProfile.identity.faceDescription.slice(0, 60)}...`);
   console.log(`LTM facts loaded: ${gateway.memory.size()}`);
   console.log();
 
-  // 7. Start CLI channel adapter
+  // 8. Start CLI channel adapter
   const cli = new CliAdapter();
   await cli.start(gateway);
 }

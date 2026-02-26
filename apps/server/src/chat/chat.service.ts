@@ -15,27 +15,37 @@ export class ChatService {
   /**
    * Process a user message: save to DB, send to agent, save response.
    */
-  async processMessage(userId: string, text: string) {
+  async processMessage(userId: string, text: string, generationMode?: string) {
     // Save user message
     const userMsgId = `msg_${Date.now()}_${randomUUID().slice(0, 8)}`;
     this.db.saveChatMessage(userMsgId, userId, "user", text);
 
     // Send to agent
-    const result = await this.agentService.sendMessage(userId, text);
+    const result = await this.agentService.sendMessage(userId, text, generationMode);
 
     // Save agent response
     const agentMsgId = `msg_${Date.now()}_${randomUUID().slice(0, 8)}`;
 
-    // Extract image paths from the response
+    // Extract media paths from the response (images + videos)
     const imagePaths = this.extractImagePaths(result.finalAnswer);
-    const metadata = imagePaths.length > 0 ? JSON.stringify({ images: imagePaths }) : "{}";
+    const videoPaths = this.extractVideoPaths(result.finalAnswer);
+    const allMedia = [...imagePaths, ...videoPaths];
+    const metadata = allMedia.length > 0
+      ? JSON.stringify({ images: imagePaths, videos: videoPaths })
+      : "{}";
 
     this.db.saveChatMessage(agentMsgId, userId, "assistant", result.finalAnswer, metadata);
 
-    // Save generation record if images were produced
+    // Save generation records for images
     for (const imgPath of imagePaths) {
       const genId = `gen_${Date.now()}_${randomUUID().slice(0, 8)}`;
-      this.db.saveGeneration(genId, userId, text, imgPath, "completed", metadata);
+      this.db.saveGeneration(genId, userId, text, imgPath, "completed", JSON.stringify({ type: "image" }));
+    }
+
+    // Save generation records for videos
+    for (const vidPath of videoPaths) {
+      const genId = `gen_${Date.now()}_${randomUUID().slice(0, 8)}`;
+      this.db.saveGeneration(genId, userId, text, vidPath, "completed", JSON.stringify({ type: "video" }));
     }
 
     return {
@@ -43,6 +53,7 @@ export class ChatService {
       role: "assistant",
       content: result.finalAnswer,
       images: imagePaths,
+      videos: videoPaths,
       steps: result.steps,
     };
   }
@@ -82,6 +93,32 @@ export class ChatService {
 
     // Also match absolute paths
     const absRegex = /\/[^\s"']*\/storage\/output\/[^\s"']+\.(?:png|jpg|jpeg|webp)/gi;
+    const absMatches = text.match(absRegex);
+    if (absMatches) {
+      for (const p of absMatches) {
+        if (!paths.includes(p)) {
+          paths.push(p);
+        }
+      }
+    }
+
+    return paths;
+  }
+
+  /**
+   * Extract video file paths from agent response text.
+   */
+  private extractVideoPaths(text: string): string[] {
+    const paths: string[] = [];
+    // Match paths like /storage/output/vid_xxx.mp4 or storage/output/vid_xxx.mp4
+    const regex = /(?:\/)?storage\/output\/[^\s"']+\.(?:mp4|webm|mov)/gi;
+    const matches = text.match(regex);
+    if (matches) {
+      paths.push(...matches);
+    }
+
+    // Also match absolute paths
+    const absRegex = /\/[^\s"']*\/storage\/output\/[^\s"']+\.(?:mp4|webm|mov)/gi;
     const absMatches = text.match(absRegex);
     if (absMatches) {
       for (const p of absMatches) {
